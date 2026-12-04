@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "node01-mcp"
+version = "0.1.0"
+description = "Typed MCP server (FastMCP): skills, Telegram, WhatsApp and a shell"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+# Exact pins: this server vets shell access, so dependency drift is a change to review.
+dependencies = [
+    "fastmcp==4.1.2",
+    "mcp-types==2.3.0",
+    "pydantic==2.12.5",
+    "jsonref==1.1.0",
+    "jsonschema==4.26.0",
+    "python-dotenv==1.2.4",
+    "typesafe-sdk==0.7.4",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[project.scripts]
+node01-mcp = "node01_mcp.server:run"
+node01-skills = "node01_mcp.skills:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/node01_mcp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"config.example.toml" = "node01_mcp/config.example.toml"

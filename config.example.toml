@@ -1,0 +1,27 @@
+# A local example with no accounts or external services configured.
+[server]
+host = "127.0.0.1"
+port = 18420
+skill_roots = []
+max_concurrent_calls = 6
+
+[shell]
+cwd_default = "~"
+path = "/usr/local/bin:/usr/bin:/bin"
+timeout_default = 30
+timeout_max = 120
+max_output_bytes = 30000
+
+[telegram]
+visible_ops = []
+
+[cli]
+
+[skills]
+model = "jev-1.13.0"
+key_name = "TYPESAFE_API_KEY"
+timeout = 10
+
+[skills.categories]
+documentation = { what = "Read and write documentation.", not_for = "Operate services." }
+operations = { what = "Operate services.", not_for = "Write documentation." }
