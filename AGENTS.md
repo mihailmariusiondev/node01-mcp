@@ -1,12 +1,21 @@
-# MCP server
+# node01-mcp
+Typed FastMCP server (Streamable HTTP on loopback, Linux) exposing skill discovery, Telegram, WhatsApp and a vetted shell, plus the `node01-skills` CLI.
+Skill: `skill/SKILL.md`
 
-Typed MCP tools for local skill discovery and approved host operations. The
-server runs on Linux and uses Streamable HTTP over loopback.
+## Commands
+| Task | Command |
+|------|---------|
+| Install | `uv sync --locked --python 3.12` |
+| Test | `uv run --locked pytest` |
+| Test one | `uv run --locked pytest tests/test_offline.py -k NAME` |
+| Command inventory | `uv run --locked python scripts/command-inventory.py --write` (CI runs it with `--check`) |
 
-- `src/node01_mcp/server.py` registers tools and enforces request authorization.
-- `src/node01_mcp/runtime.py` reads configuration and supervises subprocesses.
-- `src/node01_mcp/skills.py` discovers and ranks operator-provided skills.
-- Run `uv sync --locked` and `uv run --locked pytest` for offline tests.
-- Regenerate help with `uv run --locked python scripts/command-inventory.py --write`.
-- Never commit personal data. Keep configuration in `${XDG_CONFIG_HOME:-~/.config}/node01-mcp`.
-- Use isolated temporary homes, configurations and loopback ports for tests. Keep approval and authorization checks at their existing boundaries.
+## Runtime
+- Python 3.12+, uv. `scripts/check_web_consumer.py` also needs the `mcporter` CLI.
+
+## Gotchas
+- Layout: `server.py` registers tools and authorizes requests, `runtime.py` loads config and supervises subprocesses, `skills.py` ranks skills.
+- Config is TOML at `MCP_CONFIG_PATH`, else `$XDG_CONFIG_HOME/node01-mcp/config.toml` (template: `config.example.toml`). Secrets come from the dotenv file `NODE01_ENV_FILE`, else `.env` beside the config, and only the names a CLI lists in `env_names` are loaded.
+- Every shell command passes a guard hook that can deny or ask for approval (`NODE01_GUARD_HOOK`, else `guard.py` beside the config). Keep approval and authorization checks where they are.
+- Dependencies are exact pins on purpose: a bump is a reviewed change.
+- Tests use temporary homes, configs and loopback ports; never point them at a real config. `scripts/check_web_consumer.py` targets a temporary loopback server: run it by hand only.
