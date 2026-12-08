@@ -14,7 +14,7 @@ Skill: `skill/SKILL.md`
 - Python 3.12+, uv. `scripts/check_web_consumer.py` also needs the `mcporter` CLI.
 
 ## Gotchas
-- Layout: `server.py` registers tools and authorizes requests, `runtime.py` loads config and supervises subprocesses, `skills.py` ranks skills.
+- Layout: `src/node01_mcp/server.py` registers tools and authorizes requests, `runtime.py` loads config and supervises subprocesses, `skills.py` ranks skills (same folder).
 - Config is TOML at `MCP_CONFIG_PATH`, else `$XDG_CONFIG_HOME/node01-mcp/config.toml` (template: `config.example.toml`). Secrets come from the dotenv file `NODE01_ENV_FILE`, else `.env` beside the config, and only the names a CLI lists in `env_names` are loaded.
 - Every shell command passes a guard hook that can deny or ask for approval (`NODE01_GUARD_HOOK`, else `guard.py` beside the config). Keep approval and authorization checks where they are.
 - Dependencies are exact pins on purpose: a bump is a reviewed change.
