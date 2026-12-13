@@ -279,10 +279,13 @@ async def guard(command: str, cwd: Path, ask: str = "") -> str:
             await hook.wait()
     if hook.returncode != 0:
         raise ToolError("⚠️ hook guard is broken, nothing was checked")
-    decision = (json.loads(out) if out.strip() else {}).get("hookSpecificOutput") or {}
-    if decision.get("permissionDecision") == "deny":
-        raise ToolError(decision.get("permissionDecisionReason", "denied by the guard"))
-    return (decision.get("updatedInput") or {}).get("command") or command
+    try:
+        decision = (json.loads(out) if out.strip() else {}).get("hookSpecificOutput") or {}
+        if decision.get("permissionDecision") == "deny":
+            raise ToolError(decision.get("permissionDecisionReason", "denied by the guard"))
+        return (decision.get("updatedInput") or {}).get("command") or command
+    except (ValueError, AttributeError):  # an unreadable answer is not an allow
+        raise ToolError("⚠️ hook guard answered something unreadable, nothing ran") from None
 
 
 class TelegramTool(Tool):

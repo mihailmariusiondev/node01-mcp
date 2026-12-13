@@ -171,3 +171,77 @@ def test_data_state_and_cache_directories_follow_xdg(monkeypatch, tmp_path):
     assert runtime.xdg_dir("XDG_DATA_HOME", ".local/share") == tmp_path / "home/.local/share/node01-mcp"
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     assert runtime.xdg_dir("XDG_DATA_HOME", ".local/share") == tmp_path / "data/node01-mcp"
+
+
+# Chaos matrix: a broken, slow or odd guard hook and an expired access token never end as an allow.
+def hook(tmp_path, monkeypatch, body):
+    script = tmp_path / "hook.py"
+    script.write_text(body)
+    monkeypatch.setenv(server.GUARD_ENV, str(script))
+
+
+@pytest.mark.parametrize("body", [
+    "import sys; sys.exit(1)",                                          # hook crashed
+    "print('not json')",                                                # garbage answer
+    "print('[]')",                                                      # JSON of the wrong shape
+    "print('{\"hookSpecificOutput\": \"deny\"}')",                      # field of the wrong shape
+])
+def test_guard_refuses_a_broken_hook_answer(monkeypatch, tmp_path, body):
+    hook(tmp_path, monkeypatch, body)
+    with pytest.raises(ToolError):
+        asyncio.run(server.guard("echo hi", tmp_path))
+
+
+def test_guard_kills_a_slow_hook_and_refuses(monkeypatch, tmp_path):
+    hook(tmp_path, monkeypatch, "import time; time.sleep(30)")
+    monkeypatch.setattr(server, "HOOK_TIMEOUT", 0.5)
+    with pytest.raises(ToolError, match="timed out"):
+        asyncio.run(server.guard("echo hi", tmp_path))
+
+
+def test_guard_deny_allow_and_rewrite(monkeypatch, tmp_path):
+    deny = '{"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "no way"}}'
+    hook(tmp_path, monkeypatch, f"print('''{deny}''')")
+    with pytest.raises(ToolError, match="no way"):
+        asyncio.run(server.guard("rm x", tmp_path))
+    hook(tmp_path, monkeypatch, "print('{}')")
+    assert asyncio.run(server.guard("echo hi", tmp_path)) == "echo hi"
+    hook(tmp_path, monkeypatch, "print('{\"hookSpecificOutput\": {\"updatedInput\": {\"command\": \"echo safe\"}}}')")
+    assert asyncio.run(server.guard("echo hi", tmp_path)) == "echo safe"
+
+
+def test_expired_or_unconfigured_access_token_is_refused_and_never_marked_verified(monkeypatch):
+    observed = []
+
+    async def app(_scope, _receive, _send):
+        observed.append(server.VERIFIED_WEB.get())
+
+    class Expired:
+        async def verify_token(self, _token):
+            return None
+
+    monkeypatch.setattr(server, "peer_uid", lambda _scope: server.os.getuid())
+    headers = [(b"x-proxy-marker", b"test"), (b"cf-access-jwt-assertion", b"old-token")]
+
+    async def status(peer):
+        messages = []
+
+        async def send(message):
+            messages.append(message)
+
+        await peer({"type": "http", "headers": headers}, None, send)
+        return messages[0]["status"] if messages else None
+
+    assert asyncio.run(status(server.LocalPeer(app, Expired(), "x-proxy-marker"))) == 403
+    assert asyncio.run(status(server.LocalPeer(app, None, "x-proxy-marker"))) == 403
+    assert observed == []
+
+
+def test_capture_kills_a_command_that_outlives_its_timeout_and_reports_failures(tmp_path):
+    cli = {"timeout": 0.5, "max_output_bytes": 100}
+    with pytest.raises(TimeoutError):
+        asyncio.run(runtime.capture(["/bin/sh", "-c", "sleep 30"], cli))
+    failed = asyncio.run(runtime.capture(["/bin/sh", "-c", "echo out; echo err >&2; exit 3"], {**cli, "timeout": 5}))
+    assert (failed["exit_code"], failed["output"].strip(), failed["stderr"].strip()) == (3, "out", "err")
+    loud = asyncio.run(runtime.capture(["/bin/sh", "-c", "yes x | head -c 5000"], {**cli, "timeout": 5}))
+    assert loud["truncated"] and "bytes omitted" in loud["output"]
