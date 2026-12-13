@@ -446,6 +446,8 @@ def jev(
     result: dict[str, Any] = {}
     router = settings.get("router_skill", "")
     gate = router in skills and router in filed
+    if router and not gate:  # a mistyped router name must show, not silently switch the gate off
+        result["gate_off"] = f"router_skill {router!r} is not a filed skill"
     try:
         if tokens(query, options) * 2 > GUARD_TOKENS:  # both option orders
             return {"unavailable": "categories too large for one request"}, False

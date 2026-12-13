@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A guard hook that answers something unreadable is refused with a tool error; `search_skills` reports `gate_off` when the configured `router_skill` is not a filed skill.
+
 - Publish a minimal local config example and reproducible help documentation.
 - Use external configuration for operator instructions, guard, environment
   file, shell environment and optional skill router.

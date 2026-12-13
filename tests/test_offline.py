@@ -245,3 +245,24 @@ def test_capture_kills_a_command_that_outlives_its_timeout_and_reports_failures(
     assert (failed["exit_code"], failed["output"].strip(), failed["stderr"].strip()) == (3, "out", "err")
     loud = asyncio.run(runtime.capture(["/bin/sh", "-c", "yes x | head -c 5000"], {**cli, "timeout": 5}))
     assert loud["truncated"] and "bytes omitted" in loud["output"]
+
+
+def test_router_skill_that_is_not_a_filed_skill_shows_gate_off(monkeypatch):
+    """Incident: the gate was named `demo` while the skill was `hx-demo`; the gate sat off for days unseen."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(skills, "client", lambda _settings: object())
+    choice = SimpleNamespace(choice=skills.NO_SKILL, probabilities={skills.NO_SKILL: 1.0})
+    monkeypatch.setattr(skills, "ask", lambda *_: SimpleNamespace(
+        choices={skills.CATEGORY: choice, skills.CATEGORY + skills.REVERSED: choice},
+        nouls={skills.NEEDS: SimpleNamespace(noul=0.1)},
+        usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+    ))
+    result, _ = skills.jev(
+        "file a document",
+        {"hx-demo": {"description": "Documentation router"}},
+        {"hx-demo": ["docs"]},
+        {"router_skill": "demo", "categories": {"docs": {"what": "Docs", "not_for": "Other"}}},
+        0,
+    )
+    assert "'demo' is not a filed skill" in result["gate_off"]
