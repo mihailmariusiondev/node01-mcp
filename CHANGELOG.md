@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A command whose output cannot be saved is killed, quoted secrets with spaces stay out of the call log, and a damaged Telegram schema cache is made again.
+
 - A guard hook that answers something unreadable is refused with a tool error; `search_skills` reports `gate_off` when the configured `router_skill` is not a filed skill.
 
 - Publish a minimal local config example and reproducible help documentation.

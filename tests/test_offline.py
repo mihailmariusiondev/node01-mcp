@@ -1,5 +1,7 @@
 """Offline checks: no network and no host tools (tlgr, wacli, the guard hook). Run: uv run --group dev pytest"""
 import asyncio
+import json
+import os
 from pathlib import Path
 
 import pytest
@@ -27,6 +29,8 @@ def test_rules_body_strips_frontmatter():
 def test_logged_command_hides_secret_values():
     cleaned = server.SECRET_ASSIGNMENT.sub(r"\1=***", "API_KEY=abc123 curl TOKEN=t PLAIN=1")
     assert cleaned == "API_KEY=*** curl TOKEN=*** PLAIN=1"
+    for value in ('"my long key"', "'my long key'", 'a"my \\" long"key', "my\\ long\\ key", '"my long key'):
+        assert server.SECRET_ASSIGNMENT.sub(r"\1=***", f"PASSWORD={value}").strip() == "PASSWORD=***"
 
 
 def test_wacli_command_skips_flag_values():
@@ -245,6 +249,29 @@ def test_capture_kills_a_command_that_outlives_its_timeout_and_reports_failures(
     assert (failed["exit_code"], failed["output"].strip(), failed["stderr"].strip()) == (3, "out", "err")
     loud = asyncio.run(runtime.capture(["/bin/sh", "-c", "yes x | head -c 5000"], {**cli, "timeout": 5}))
     assert loud["truncated"] and "bytes omitted" in loud["output"]
+
+
+def test_capture_kills_the_command_when_the_full_output_cannot_be_saved(tmp_path):
+    (tmp_path / "spill").write_text("a file where the folder should be")
+    command = f"echo $$ > {tmp_path}/pid; head -c 5000 /dev/zero; exec sleep 30"
+    with pytest.raises(OSError):
+        asyncio.run(runtime.capture(["/bin/sh", "-c", command], {"timeout": 20, "max_output_bytes": 100}, spill_dir=tmp_path / "spill"))
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((tmp_path / "pid").read_text()), 0)
+
+
+def test_damaged_schema_cache_is_made_again(monkeypatch, tmp_path):
+    cache = tmp_path / "tlgr-schema-1.json"
+    cache.write_text('{"ops": {')
+    schema = {"ops": {}, server.DEFS: {}}
+
+    async def dump(*_args, **_kwargs):
+        return {"exit_code": 0, "truncated": False, "output": {"result": schema}}
+
+    monkeypatch.setattr(server, "schema_cache", lambda _binary: cache)
+    monkeypatch.setattr(server, "capture", dump)
+    assert asyncio.run(server.telegram_provider({"cli": {"tlgr": {"binary": "tlgr"}}, "telegram": {"visible_ops": []}})).tools == []
+    assert json.loads(cache.read_text()) == schema
 
 
 def test_router_skill_that_is_not_a_filed_skill_shows_gate_off(monkeypatch):

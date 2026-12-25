@@ -129,7 +129,7 @@ async def capture(
                 drain(process.stdout, "stdout"), drain(process.stderr, "stderr"),
                 process.wait(), feed(),
             )
-    except (TimeoutError, asyncio.CancelledError):
+    except BaseException:  # also a full disk while spilling: the child never outlives the call
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
         await process.wait()

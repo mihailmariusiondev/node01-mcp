@@ -62,7 +62,7 @@ GUARD_ENV = "NODE01_GUARD_HOOK"
 GUARD_PYTHON = "/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable  # system Python first, as hooks expect
 HOOK_TIMEOUT = 120
 SPILL_DIR = xdg_dir("XDG_STATE_HOME", ".local/state") / "out"
-SECRET_ASSIGNMENT = re.compile(r"(\w*(?:KEY|TOKEN|SECRET|PASS\w*)\w*)=\S+", re.IGNORECASE)
+SECRET_ASSIGNMENT = re.compile(r"""(\w*(?:KEY|TOKEN|SECRET|PASS\w*)\w*)=(?:"(?:\\.|[^"\\])*"?|'[^']*'?|\\.|\S)+""", re.IGNORECASE | re.DOTALL)
 WEB_HEADER = "cf-connecting-ip"
 ACCESS_AUD = "NODE01_ACCESS_AUD"
 VERIFIED_WEB = ContextVar("verified_web", default=False)
@@ -654,7 +654,8 @@ async def telegram_provider(cfg: dict[str, Any]) -> TelegramProvider:
     cli = cfg["cli"]["tlgr"]
     cache = await asyncio.to_thread(schema_cache, cli["binary"])
     if cache and cache.exists():
-        return TelegramProvider(json.loads(cache.read_text()), cfg)
+        with contextlib.suppress(ValueError):  # cut halfway by a crash: made again below
+            return TelegramProvider(json.loads(cache.read_text()), cfg)
     result = await capture(
         [cli["binary"], "schema", "--json"],
         # once per tlgr version, at startup: a busy host needs far more than a call's timeout
