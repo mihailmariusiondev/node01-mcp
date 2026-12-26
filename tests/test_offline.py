@@ -161,6 +161,7 @@ def test_skill_router_uses_configured_name(monkeypatch):
         0,
     )
     assert confident and result["top"][0]["name"] == "demo-router"
+    assert "no_skill" not in result  # a chosen router and "nothing fits" would contradict each other
 
 
 def test_skills_help_exits_normally(monkeypatch, capsys):

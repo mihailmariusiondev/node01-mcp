@@ -539,6 +539,7 @@ def jev(
         if gate and (score := first.nouls[router].noul) >= ROUTER_SCORE:
             router_entry = {**entry(router, skills), "category": filed[router][0], "score": round(score, 2)}
             result["top"] = [router_entry, *(t for t in result["top"] if t["name"] != router)][:BEAM]
+            result.pop("no_skill", None)
             confident = True
         if not steady:
             result["order_disagrees"] = True  # reversing the options changed a top Choice
